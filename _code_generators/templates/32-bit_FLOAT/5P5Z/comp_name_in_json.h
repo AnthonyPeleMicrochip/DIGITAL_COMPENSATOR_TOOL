@@ -1,0 +1,202 @@
+/* *********************************************************************************
+ * Digital Control Library in FLOAT format
+ * *********************************************************************************
+ * 5p5z controller function declarations and compensation filter coefficients
+ * derived for following operating conditions:
+ * *********************************************************************************
+ *
+ *  Controller Type:    nPnZ Compensator Library
+ *  Floating Point Format:  FLOAT
+ * * *********************************************************************************
+ * User:                M24683
+ * Date/Time:           27/10/2026 09:44:00
+ * ********************************************************************************/
+/**********************************************************************************
+ * Microchip Technology Inc. and its subsidiaries.  You may use this software
+ * and any derivatives exclusively with Microchip products.
+ *
+ * THIS SOFTWARE IS SUPPLIED BY MICROCHIP "AS IS".  NO WARRANTIES, WHETHER
+ * EXPRESS, IMPLIED, STATUTORY, OR OTHERWISE, APPLY TO THIS SOFTWARE, INCLUDING
+ * ANY IMPLIED WARRANTIES OF NON-INFRINGEMENT, MERCHANTABILITY, AND FITNESS FOR
+ * A PARTICULAR PURPOSE, OR ITS INTERACTION WITH MICROCHIP PRODUCTS, COMBINATION
+ * WITH ANY OTHER PRODUCTS, OR USE IN ANY APPLICATION.
+ *
+ * IN NO EVENT WILL MICROCHIP BE LIABLE FOR ANY INDIRECT, SPECIAL, PUNITIVE,
+ * INCIDENTAL OR CONSEQUENTIAL LOSS, DAMAGE, COST OR EXPENSE OF ANY KIND
+ * WHATSOEVER RELATED TO THE SOFTWARE, HOWEVER CAUSED, EVEN IF MICROCHIP HAS
+ * BEEN ADVISED OF THE POSSIBILITY OF THE DAMAGES ARE FORESEEABLE.  TO THE
+ * FULLEST EXTENT ALLOWED BY LAW, MICROCHIP'S TOTAL LIABILITY ON ALL CLAIMS
+ * IN ANY WAY RELATED TO THIS SOFTWARE WILL NOT EXCEED THE AMOUNT OF FEES, IF
+ * ANY, THAT YOU HAVE PAID DIRECTLY TO MICROCHIP FOR THIS SOFTWARE.
+ *
+ * MICROCHIP PROVIDES THIS SOFTWARE CONDITIONALLY UPON YOUR ACCEPTANCE OF THESE
+ * TERMS.
+ ***********************************************************************************/
+
+#ifndef __SPECIAL_FUNCTION_LAYER_COMP_NAME_IN_JSON_H__
+#define __SPECIAL_FUNCTION_LAYER_COMP_NAME_IN_JSON_H__
+
+#include "npnz32b_float.h"
+
+#ifndef CONTROL_LOOP_COMP_NAME_IN_JSON
+#define CONTROL_LOOP_COMP_NAME_IN_JSON
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-data-objects
+ * @struct  COMP_NAME_IN_JSON_CONTROL_LOOP_COEFFICIENTS_s
+ * @brief   Floating point A and B coefficient arrays
+ * @details This structure packs the 5P5Z controller A and B coefficient arrays
+ *          in a linear memory space. All coefficients are stored as float values.
+ ********************************************************************************/
+struct COMP_NAME_IN_JSON_CONTROL_LOOP_COEFFICIENTS_s
+{
+    volatile float ACoefficients[5];                ///< A coefficients A1 to A5
+    volatile float BCoefficients[6];                ///< B coefficients B0 to B5
+};
+typedef struct COMP_NAME_IN_JSON_CONTROL_LOOP_COEFFICIENTS_s COMP_NAME_IN_JSON_CONTROL_LOOP_COEFFICIENTS_t; ///< Floating point coefficient array data type
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-data-objects
+ * @struct  COMP_NAME_IN_JSON_CONTROL_LOOP_HISTORIES_s
+ * @brief   Floating point control and error history arrays
+ * @details This structure packs the 5P5Z control output and error input history
+ *          arrays in a linear memory space. All history samples are stored as
+ *          float values.
+ ********************************************************************************/
+struct COMP_NAME_IN_JSON_CONTROL_LOOP_HISTORIES_s
+{
+    volatile float ControlHistory[5];               ///< Control output history u(n-1) to u(n-5)
+    volatile float ErrorHistory[6];                 ///< Control error history e(n) to e(n-5)
+};
+typedef struct COMP_NAME_IN_JSON_CONTROL_LOOP_HISTORIES_s COMP_NAME_IN_JSON_CONTROL_LOOP_HISTORIES_t;     ///< Floating point history array data type
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-data-objects
+ * @brief   External references to the floating point controller data objects
+ ********************************************************************************/
+extern volatile NPNZ32F_t comp_name_in_json;
+extern volatile COMP_NAME_IN_JSON_CONTROL_LOOP_COEFFICIENTS_t comp_name_in_json_coefficients;
+extern volatile COMP_NAME_IN_JSON_CONTROL_LOOP_HISTORIES_t comp_name_in_json_histories;
+
+extern volatile uint32_t comp_name_in_json_ACoefficients_size;
+extern volatile uint32_t comp_name_in_json_BCoefficients_size;
+extern volatile uint32_t comp_name_in_json_ControlHistory_size;
+extern volatile uint32_t comp_name_in_json_ErrorHistory_size;
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-variables
+ * @var     comp_name_in_json_pterm_factor
+ * @brief   Floating point P-Term factor used for plant measurements
+ ********************************************************************************/
+extern volatile float comp_name_in_json_pterm_factor;
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-variables
+ * @var     comp_name_in_json_agc_factor
+ * @brief   Floating point AGC factor and median used for AGC feature
+ ********************************************************************************/
+extern volatile float comp_name_in_json_agc_factor;
+extern volatile float comp_name_in_json_agc_median;
+
+
+/* *******************************************************************************
+ * Function call prototypes for initialization routines and control loop handling
+ * ******************************************************************************/
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Initializes controller coefficient, history, and scaling parameters
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ * @return  Returns 1 after successful initialization
+ *
+ * @details
+ *  This function loads the generated A and B coefficients, clears all histories,
+ *  connects the filter pointers to the internal coefficient and history arrays,
+ *  and disables the control loop. User code must configure ports, limits and
+ *  optional advanced features before enabling the loop.
+ ********************************************************************************/
+extern int comp_name_in_json_Initialize(volatile NPNZ32F_t* controller);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Clears the controller output and error histories
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ *
+ * @details
+ *  This function clears all entries in the control output and error histories.
+ ********************************************************************************/
+extern void comp_name_in_json_Reset(volatile NPNZ32F_t* controller);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Clears the control output history
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ ********************************************************************************/
+extern void comp_name_in_json_ResetControlHistory(volatile NPNZ32F_t* controller);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Clears the error input history
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ ********************************************************************************/
+extern void comp_name_in_json_ResetErrorHistory(volatile NPNZ32F_t* controller);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Loads user-defined values into the controller histories
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ * @param   controlInput: User-defined error history value
+ * @param   controlOutput: User-defined control output history value
+ ********************************************************************************/
+extern void comp_name_in_json_Precharge(volatile NPNZ32F_t* controller, float controlInput, float controlOutput);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Loads a user-defined value into the control output history
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ * @param   controlOutput: User-defined control output history value
+ ********************************************************************************/
+extern void comp_name_in_json_PrechargeControlHistory(volatile NPNZ32F_t* controller, float controlOutput);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Loads a user-defined value into the error input history
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ * @param   controlInput: User-defined error input history value
+ ********************************************************************************/
+extern void comp_name_in_json_PrechargeErrorHistory(volatile NPNZ32F_t* controller, float controlInput);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Executes one floating point 5P5Z compensator calculation
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ *
+ * @details
+ *  This function calculates the latest control error, updates the error and
+ *  control histories, evaluates the 5P5Z difference equation, applies optional
+ *  gain and limit processing, and writes the result to the target signal.
+ ********************************************************************************/
+extern float comp_name_in_json_Update(volatile NPNZ32F_t* controller);
+
+/*********************************************************************************
+ * @ingroup special-function-layer-float-compensator-functions
+ * @brief   Executes a P-term measurement update
+ * @param   controller: Pointer to NPNZ32F_t controller data object
+ *
+ * @details
+ *  This function applies the configured P-term factor to the latest control error
+ *  and writes the result to the target signal. It is intended for plant
+ *  measurements only.
+ ********************************************************************************/
+extern float comp_name_in_json_PTermUpdate(volatile NPNZ32F_t* controller);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif                                              // end of __SPECIAL_FUNCTION_LAYER_COMP_NAME_IN_JSON_H__

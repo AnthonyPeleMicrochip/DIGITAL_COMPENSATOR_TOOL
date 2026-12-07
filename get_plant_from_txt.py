@@ -41,8 +41,10 @@ def reshape_plant_data(plant_data, freq_vector_to_match):
     return reshape_plant_data
         
 def main(plant_text_file = None , verbose = False):
+    # Always returns a (flag, data) pair so callers can unpack unconditionally;
+    # data is None on every failure path.
     if plant_text_file is None:
-        return (flag.ERROR)
+        return (flag.ERROR, None)
     else:
         try:
             f = open(plant_text_file, 'r')
@@ -64,8 +66,14 @@ def main(plant_text_file = None , verbose = False):
                 print(type(data))
                 print(len(data))
             return (flag.OK, data)
-        except FileNotFoundError as fnfe:
-            return (flag.KO)
+        except FileNotFoundError:
+            print("Plant data file not found: " + str(plant_text_file))
+            return (flag.KO, None)
+        except (ValueError, IndexError) as parse_error:
+            # Malformed row: wrong column count, or a field that isn't a number.
+            print("Could not parse plant data file " + str(plant_text_file)
+                  + ": " + str(parse_error))
+            return (flag.KO, None)
 
 """        
 **************************************************************************************************************************************
@@ -74,10 +82,11 @@ def main(plant_text_file = None , verbose = False):
 """
 if __name__ == "__main__":
     # Retrieve config file name if any
+    # Note: don't name these `flag` — that would shadow the Enum class above.
     try :
         sys.argv[1]
-        flag, data = main(sys.argv[1], True)
+        flag_return, data = main(sys.argv[1], True)
     except IndexError:
-        flag, data = main()
-    print(flag.value)
+        flag_return, data = main()
+    print(flag_return.value)
     sys.exit()

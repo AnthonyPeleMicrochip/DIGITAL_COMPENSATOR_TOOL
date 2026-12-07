@@ -35,6 +35,14 @@ class flag(Enum):
 # Methods:
 #   - __init__: Initializes the Qn_Fractional object and computes the scaled value and its representations
 #   - set_new_bit_shift_scaler: Updates the bit shift scaler and recomputes the scaled value and its representations
+
+# Maximum magnitude of the power-of-2 scaling applied while normalizing a value
+# into the [-1, 1) fractional range. A coefficient that still has not normalized
+# after this many doublings is below the resolution of the target Qn format, so
+# scaling it further only amplifies quantization noise.
+MAX_BIT_SHIFT_SCALER = 32
+
+
 class Qn_Fractional:
     def __init__(self, value: float, n_word: int, n_frac: int, debug=False):
         self.value = value
@@ -42,16 +50,33 @@ class Qn_Fractional:
         self.scaler = 2**self.bit_shift_scaler
         self.scaled_value = self.value * self.scaler
 
-        while self.scaled_value > -0.5 and self.scaled_value <= 0.5:
-            self.bit_shift_scaler += 1
-            self.scaler = 2**self.bit_shift_scaler
-            self.scaled_value = self.value * self.scaler
-        
-        while self.scaled_value >= 1.0 or self.scaled_value < -1.0:
-            self.bit_shift_scaler -= 1
-            self.scaler = 2**self.bit_shift_scaler
-            self.scaled_value = self.value * self.scaler
-        
+        # A zero coefficient is already in range and has no meaningful scaling:
+        # the normalization loop below would never exit for it.
+        if value != 0:
+            # Scale up while the magnitude sits below half full-scale, but stop at
+            # MAX_BIT_SHIFT_SCALER so a denormal or very small coefficient cannot
+            # spin until 2**bit_shift_scaler overflows the float conversion.
+            while (self.scaled_value > -0.5 and self.scaled_value <= 0.5
+                   and self.bit_shift_scaler < MAX_BIT_SHIFT_SCALER):
+                self.bit_shift_scaler += 1
+                self.scaler = 2**self.bit_shift_scaler
+                self.scaled_value = self.value * self.scaler
+
+            while (self.scaled_value >= 1.0 or self.scaled_value < -1.0) \
+                    and self.bit_shift_scaler > -MAX_BIT_SHIFT_SCALER:
+                self.bit_shift_scaler -= 1
+                self.scaler = 2**self.bit_shift_scaler
+                self.scaled_value = self.value * self.scaler
+
+            if self.scaled_value >= 1.0 or self.scaled_value < -1.0:
+                raise ValueError(
+                    f"cannot represent {value!r} in Q{n_frac} within "
+                    f"+/-{MAX_BIT_SHIFT_SCALER} bits of scaling: magnitude is too "
+                    f"large (scaled to {self.scaled_value!r} at bit shift "
+                    f"{self.bit_shift_scaler})"
+                )
+
+
         self.n_word = n_word
         self.n_frac = n_frac
         self.n_int = 0  # Since it's fractional Qn, integer bits are 0
@@ -67,6 +92,11 @@ class Qn_Fractional:
             print("Scaled Value Bin: ", self.scaled_value_bin)
 
     def set_new_bit_shift_scaler(self, new_bit_shift_scaler: int, debug=False):
+        if abs(new_bit_shift_scaler) > MAX_BIT_SHIFT_SCALER:
+            raise ValueError(
+                f"bit shift scaler {new_bit_shift_scaler} is outside the "
+                f"supported +/-{MAX_BIT_SHIFT_SCALER} range"
+            )
         self.bit_shift_scaler = new_bit_shift_scaler
         self.scaler = 2**self.bit_shift_scaler
         self.scaled_value = self.value * self.scaler

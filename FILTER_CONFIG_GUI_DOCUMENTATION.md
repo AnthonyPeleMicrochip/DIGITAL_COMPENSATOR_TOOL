@@ -29,6 +29,8 @@ The Filter Configuration Generator GUI is a Python-based graphical user interfac
 ### *Additional Files*
 
 - `nPnZ_compensator.py` - The coefficient generation script (must be in the same directory)
+- `_code_generators/generate_compensator.py` and `_code_generators/templates/` - The
+  library source generator and its C templates, required by "🧩 Generate Library Files"
 
 ## *Installation*
 
@@ -72,6 +74,14 @@ Contains metadata and identification fields for the filter:
   - Editable text field with a "Browse..." button to select a folder
   - Stores a relative path from the script directory
   - Default: `./_output_docs`
+- **Library Files Output Folder**: Destination folder for the generated library source
+  files (`.c`, `.h`, and `.s` for Q31)
+
+  - Editable text field with a "Browse..." button to select a folder
+  - Stores a relative path from the script directory
+  - Used by the "🧩 Generate Library Files" button
+  - Defaults to the Header .h File Output Folder, including when loading a configuration
+    saved before this field existed
 - **Filter Type**: Dropdown selection for filter topology
 
   - Options: 1P1Z, 2P2Z, 3P3Z, 4P4Z, 5P5Z, 6P6Z
@@ -178,9 +188,18 @@ Defines the pole and zero locations for the filter transfer function:
 
 ### 💾 Save Configuration
 
-- Opens a file dialog to choose where to save the current configuration as a JSON file
-- Default directory: Same folder as the Python script
-- If the dialog is cancelled, the configuration is saved as `<filter_name>.json` in the script directory
+Opens a file dialog to choose where to save the current configuration as a JSON file.
+
+- **When a configuration file is already open** — loaded with "📂 Load JSON", passed on the
+  command line, or saved earlier in this session — the dialog opens in that file's folder
+  with its name already filled in. Confirming writes back to the original JSON, so edits
+  made in the GUI (including the Library Files Output Folder) update the file you opened.
+  Change the name in the dialog to save a copy under a different name instead.
+- **When no file is open yet** (a fresh session with the default configuration), the
+  dialog opens in the script directory with `<filter_name>.json` filled in.
+- If the dialog is cancelled, **nothing is saved** and every file is left as it was. Your
+  edits stay in the GUI, so you can press Save again.
+- Saving under a new name makes that file the current one, so the next save preselects it.
 
 ### ⚙️ Generate Coefficients
 
@@ -197,6 +216,42 @@ Performs the following actions:
    - Standard error (STDERR)
    - Execution status
 
+### 🧩 Generate Library Files
+
+Generates the compensator library source files from the C templates. Run this after
+**Generate Coefficients**, since the generated `.c` includes the coefficient header.
+
+Performs the following actions:
+
+1. Validates that the pole and zero counts match the selected filter type
+2. Collects all current parameters and saves `<filter_name>.json` in the script directory
+3. Executes: `python _code_generators/generate_compensator.py -j <filter_name>.json -o <library_output_folder>`
+4. Writes the generated files **directly** into the Library Files Output Folder, creating
+   it if needed. Files already present are overwritten without prompting.
+5. Copies the coefficient header into the same folder, so the generated `.c` and the
+   header it includes sit together and the result compiles as a self-contained set
+6. Displays output in a popup window, in the same format as Generate Coefficients
+
+Files produced depend on the coefficient format:
+
+| Format | Files |
+| :- | :- |
+| `Q31` / `Q15` | `<name>.c`, `<name>.h`, `<name>_asm.s`, `npnz32b.h`, `npnz32b.inc` |
+| `float` | `<name>.c`, `<name>.h`, `npnz32b_float.h` |
+
+The coefficient header named by **Header .h File Name** is copied in alongside these.
+When the Library and Header output folders are the same, it is already in place and is
+left untouched rather than copied over itself. The copy is skipped when the generator
+fails, so a failed run does not leave a header behind without its sources.
+
+Generated filenames follow the template's lowercase convention, so a filter named
+`dpsk4_buck_Q31_vcomp` produces `dpsk4_buck_q31_vcomp.c`. The `#include` of the
+coefficient header preserves the case of `h_file_name` exactly.
+
+If the coefficient header named by **Header .h File Name** is not found in the Header .h
+File Output Folder, the popup shows a note and generation continues — the `#include` will
+not resolve until you run Generate Coefficients.
+
 ## *File Format*
 
 ### *JSON Configuration Structure*
@@ -207,6 +262,7 @@ Performs the following actions:
     "h_file_name": "Filter_Name.h",
     "bode_plot_output_file_name": "Filter_Name_Bode_Plot.pdf",
     "h_file_output_folder": "./_output_docs",
+    "library_output_folder": "./_output_docs",
     "type": "3P3Z",
     "version": "1.0.0",
     "description": "Description of the filter",

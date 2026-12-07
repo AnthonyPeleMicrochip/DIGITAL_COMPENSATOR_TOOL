@@ -1,26 +1,28 @@
 {
-    "name": "dpsk4_buck_Q15_vcomp",
-    "h_file_name": "Dpsk4_Buck_Q15_Vcomp.h",
-    "bode_plot_output_file_name": "Dpsk4_Buck_Q15_Vcomp_Bode_Plot.pdf",
-    "h_file_output_folder": "./_output_docs",
+    "name": "dpsk4_buck_float_vcomp",
+    "h_file_name": "DPSK4_BUCK_FLOAT_vcomp_coefficients.h",
+    "bode_plot_output_file_name": "DPSK4_BUCK_Float_Compensator_Bode_Plot.pdf",
+    "h_file_output_folder": "./..",
+    "library_output_folder": "./..",
     "type": "3P3Z",
     "version": "1.0.0",
-    "description": "3P3Z Buck Voltage Compensator for DPSK3, for Q31 Fixed point format",
+    "description": "3P3Z Buck Voltage Compensator for DPSK4, for floating point format",
     "author": "Anthony PELE - M24683",
     "company": "Microchip Technology Inc.",
-    "date": "2026-10-14",
+    "date": "2026-12-07",
+    "plant_data_file": "PLANT_FLOAT.txt",
     "filter_parameters": {
         "BODE_PLOT_MIN_FREQ_10powerN": 0,
         "BODE_PLOT_MAX_FREQ_10powerN": 6,
         "BODE_PLOT_NB_POINTS": 1000,
-        "SAMPLING_FREQUENCY_HZ": 500000.0,
-        "ESTIMATED_DIGITAL_FILTER_TIME_DELAY_IN_S": 4e-07,
+        "SAMPLING_FREQUENCY_HZ": 250000.0,
+        "ESTIMATED_DIGITAL_FILTER_TIME_DELAY_IN_S": 7e-07,
         "ESTIMATED_ADC_TRIGGER_POINT_DELAY": 1e-06,
-        "coefficient_format": "Q15",
+        "coefficient_format": "FLOAT",
         "frequencies_Hz": {
             "Integrator_pole": [
                 {
-                    "frequency": 90.0,
+                    "frequency": 1200.0,
                     "type": "Integrator"
                 }
             ],

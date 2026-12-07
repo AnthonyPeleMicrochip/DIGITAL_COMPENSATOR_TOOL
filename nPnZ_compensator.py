@@ -1,27 +1,19 @@
 import os, sys
 
 import check_packages as check
-if check.check_package_installed('numpy') == check.flag.KO:
-    print("Numpy package not found. Need to install Numpy through regular pip command...")
-    sys.exit()
-if check.check_package_installed('math') == check.flag.KO:
-    print("Math package not found. Need to install Math through regular pip command...")
-    sys.exit()
-if check.check_package_installed('control') == check.flag.KO:
-    print("Control package not found. Need to install control through regular pip command...")
-    sys.exit()
-if check.check_package_installed('scipy') == check.flag.KO:
-    print("Scipy package not found. Need to install scipy through regular pip command...")
-    sys.exit()
-if check.check_package_installed('enum') == check.flag.KO:
-    print("Enum package not found. Need to install enum through regular pip command...")
-    sys.exit()
-if check.check_package_installed('matplotlib') == check.flag.KO:
-    print("Matplotlib package not found. Need to install matplotlib through regular pip command...")
-    sys.exit()
-if check.check_package_installed('json') == check.flag.KO:
-    print("Json package not found. Need to install json through regular pip command...")
-    sys.exit()
+
+# Third-party dependencies only. math, enum and json ship with Python, so there
+# is nothing to install if they are ever missing.
+REQUIRED_PACKAGES = ("numpy", "scipy", "control", "matplotlib", "fxpmath")
+missing_packages = [
+    name for name in REQUIRED_PACKAGES
+    if check.check_package_installed(name) == check.flag.KO
+]
+if missing_packages:
+    print("Missing required package(s): " + ", ".join(missing_packages))
+    print("Install them with:")
+    print("    python -m pip install " + " ".join(missing_packages))
+    sys.exit(1)
 
 import numpy as np
 import math
@@ -326,6 +318,16 @@ def main(json_config_file = "./_config/filter_config.json" , verbose = True):
         zeros_freqs=[z.freq for z in Zeros],
         poles_freqs=[p.freq for p in Poles],
         compensator=Compensator,
+        source_config_file=os.path.basename(json_config_file),
+        description=data_from_json.get("description", ""),
+        filter_type=data_from_json.get("type", ""),
+        version=data_from_json.get("version", ""),
+        author=data_from_json.get("author", ""),
+        company=data_from_json.get("company", ""),
+        sampling_frequency_hz=SamplingFreq,
+        bode_plot_min_freq_hz=10 ** BODE_PLOT_MIN_FREQ,
+        bode_plot_max_freq_hz=10 ** BODE_PLOT_MAX_FREQ,
+        bode_plot_nb_points=BODE_PLOT_NB_POINTS,
     )
     h_file = generate_header_file(ctx)
         
@@ -393,9 +395,13 @@ def main(json_config_file = "./_config/filter_config.json" , verbose = True):
     if plant_data_file_found == True:
         plant_data_file = data_from_json["plant_data_file"]
         flag_return, Plant_RAW = plant.main(plant_data_file)
+        if flag_return is not plant.flag.OK:
+            # Plant overlay is optional: warn and plot the compensator alone
+            # rather than aborting the whole run.
+            print("Skipping plant overlay; could not load " + str(plant_data_file))
+            plant_data_file_found = False
+    if plant_data_file_found == True:
         Plant_RAW = np.array(Plant_RAW)
-        #print(Plant_RAW)
-        print(len(Compensator.bode_data.f_s))
         Plant = plant.reshape_plant_data(Plant_RAW, Compensator.bode_data.f_s)
         plant_bode = BODE_DATA(w_vector, Fs)
         index = 0

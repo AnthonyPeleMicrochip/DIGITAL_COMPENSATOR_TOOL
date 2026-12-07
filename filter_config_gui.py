@@ -10,6 +10,7 @@ import json
 import subprocess
 import sys
 import os
+import shutil
 from datetime import date
 import math
 
@@ -56,11 +57,17 @@ class FilterConfigGUI:
                     }
                 }
             }
-        else:
+        # Path of the configuration file currently open, so "Save Configuration"
+        # can write back to it instead of always creating <filter_name>.json.
+        # None means nothing has been loaded or saved yet.
+        self.config_path = None
+
+        if default_file is not None:
             # Load configuration from provided JSON file
             with open(default_file, 'r') as f:
-                self.config = json.load(f)       
-        
+                self.config = json.load(f)
+            self.config_path = os.path.abspath(default_file)
+
         self.create_widgets()
         self.load_config_to_ui()
     
@@ -125,6 +132,17 @@ class FilterConfigGUI:
         self.output_folder_var = tk.StringVar(value=self.config.get("h_file_output_folder", "./_output_docs"))
         ttk.Entry(output_folder_frame, textvariable=self.output_folder_var, width=30).grid(row=0, column=0)
         ttk.Button(output_folder_frame, text="Browse...", command=self.browse_output_folder, width=10).grid(row=0, column=1, padx=(5, 0))
+
+        # Library Output Folder
+        # Defaults to the header output folder, so an older config without the
+        # library_output_folder key still points somewhere sensible.
+        row_number += 1
+        ttk.Label(gen_frame, text="Library Files Output Folder:").grid(row=row_number, column=0, sticky=tk.W, pady=5)
+        library_folder_frame = ttk.Frame(gen_frame)
+        library_folder_frame.grid(row=row_number, column=1, pady=5, padx=5, sticky=tk.W)
+        self.library_folder_var = tk.StringVar(value=self.config.get("library_output_folder", self.output_folder_var.get()))
+        ttk.Entry(library_folder_frame, textvariable=self.library_folder_var, width=30).grid(row=0, column=0)
+        ttk.Button(library_folder_frame, text="Browse...", command=self.browse_library_folder, width=10).grid(row=0, column=1, padx=(5, 0))
 
         # Filter Type
         row_number += 1
@@ -270,7 +288,8 @@ class FilterConfigGUI:
         ttk.Button(button_frame, text="📂 Load JSON", command=self.load_json, width=20).grid(row=0, column=0, padx=5)
         ttk.Button(button_frame, text="💾 Save Configuration", command=self.save_config_as, width=25).grid(row=0, column=1, padx=5)
         ttk.Button(button_frame, text="⚙️ Generate Coefficients", command=self.run_compensator, width=25).grid(row=0, column=2, padx=5)
-    
+        ttk.Button(button_frame, text="🧩 Generate Library Files", command=self.run_library_generator, width=28).grid(row=0, column=3, padx=5)
+
     def browse_plant_file(self):
         """Open file dialog to select a plant data text file."""
         script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -294,6 +313,19 @@ class FilterConfigGUI:
         if folder:
             rel = os.path.relpath(folder, script_dir).replace("\\", "/")
             self.output_folder_var.set("./" + rel)
+
+    def browse_library_folder(self):
+        """Open dialog to select the target folder for the generated library files."""
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        current = self.library_folder_var.get().strip()
+        if current:
+            initial = os.path.join(script_dir, current)
+        else:
+            initial = script_dir
+        folder = filedialog.askdirectory(initialdir=initial, title="Select Library Files Output Folder")
+        if folder:
+            rel = os.path.relpath(folder, script_dir).replace("\\", "/")
+            self.library_folder_var.set("./" + rel)
 
     def update_auto_filenames(self, *args):
         """Auto-generate H file name and Bode plot filename from filter name"""
@@ -423,6 +455,7 @@ class FilterConfigGUI:
             "h_file_name": self.h_file_var.get(),
             "bode_plot_output_file_name": self.bode_var.get(),
             "h_file_output_folder": self.output_folder_var.get(),
+            "library_output_folder": self.library_folder_var.get(),
             "type": self.type_var.get(),
             "version": "1.0.0",
             "description": self.desc_text.get("1.0", tk.END).strip(),
@@ -453,24 +486,37 @@ class FilterConfigGUI:
         return config
     
     def save_config_as(self):
-        """Save configuration to a JSON file chosen by the user, or default to {filter_name}.json"""
+        """Save configuration to a JSON file chosen by the user. Cancelling saves nothing."""
         try:
             config = self.collect_config()
             script_dir = os.path.dirname(os.path.abspath(__file__))
 
+            # Always prompt, but preselect the file that is currently open so
+            # confirming the dialog writes back to the original JSON. Saving under
+            # a new name stays possible by editing the name in the dialog.
+            if self.config_path:
+                initial_dir = os.path.dirname(self.config_path)
+                initial_file = os.path.basename(self.config_path)
+            else:
+                initial_dir = script_dir
+                initial_file = f"{self.name_var.get()}.json"
+
             filename = filedialog.asksaveasfilename(
-                initialdir=script_dir,
+                initialdir=initial_dir,
+                initialfile=initial_file,
                 title="Save Configuration As",
                 defaultextension=".json",
                 filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
             )
 
             if not filename:
-                filter_name = self.name_var.get()
-                filename = os.path.join(script_dir, f"{filter_name}.json")
+                # Cancelled: save nothing and leave every file as it was.
+                return
 
             with open(filename, 'w') as f:
                 json.dump(config, f, indent=4)
+            # Subsequent saves go to the same file.
+            self.config_path = os.path.abspath(filename)
             messagebox.showinfo("Success", f"Configuration saved to:\n{filename}")
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save configuration:\n{str(e)}")
@@ -489,6 +535,8 @@ class FilterConfigGUI:
             if filename:
                 with open(filename, 'r') as f:
                     self.config = json.load(f)
+                # Remember where it came from so Save writes back to this file.
+                self.config_path = os.path.abspath(filename)
                 self.load_config_to_ui()
                 messagebox.showinfo("Success", "Configuration loaded successfully!")
         except Exception as e:
@@ -509,6 +557,8 @@ class FilterConfigGUI:
         self.h_file_var.set(self.config["h_file_name"])
         self.bode_var.set(self.config["bode_plot_output_file_name"])
         self.output_folder_var.set(self.config.get("h_file_output_folder", "./_output_docs"))
+        # Fall back to the header folder: configs predating this key have no library folder.
+        self.library_folder_var.set(self.config.get("library_output_folder", self.output_folder_var.get()))
         self.type_var.set(self.config["type"])
         self.author_var.set(self.config["author"])
         self.desc_text.delete("1.0", tk.END)
@@ -618,7 +668,121 @@ class FilterConfigGUI:
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to generate coefficients:\n{str(e)}")
-            
+
+    def run_library_generator(self):
+        """Run _code_generators/generate_compensator.py to emit the library .c/.h/.s"""
+        try:
+            # The filter type selects the template set, so a pole/zero mismatch
+            # would silently generate the wrong order.
+            if not self.validate_pole_zero_count():
+                return
+
+            # Save the current config first: the generator reads type, format,
+            # name and h_file_name from the JSON rather than from arguments.
+            config = self.collect_config()
+
+            script_dir = os.path.dirname(os.path.abspath(__file__))
+
+            filter_name = self.name_var.get()
+            config_filename = f"{filter_name}.json"
+            config_filepath = os.path.join(script_dir, config_filename)
+
+            with open(config_filepath, 'w') as f:
+                json.dump(config, f, indent=4)
+
+            generator_relpath = os.path.join("_code_generators", "generate_compensator.py")
+            generator_script = os.path.join(script_dir, generator_relpath)
+            if not os.path.exists(generator_script):
+                messagebox.showwarning("Warning",
+                    "generate_compensator.py not found!\n\n"
+                    f"Expected at {generator_script}\n"
+                    "Please ensure the _code_generators folder is present.")
+                return
+
+            # Target folder for the library files, falling back to the header folder.
+            library_folder = self.library_folder_var.get().strip()
+            if not library_folder:
+                library_folder = self.output_folder_var.get().strip() or "."
+
+            # The generator substitutes the coefficient header name into the
+            # #include but never checks the file exists. Warn rather than block:
+            # generating the library before the coefficients is a valid order of work.
+            h_file_name = self.h_file_var.get().strip()
+            h_folder = self.output_folder_var.get().strip() or "."
+            coeff_header_path = os.path.join(script_dir, h_folder, h_file_name)
+            coeff_header_missing = bool(h_file_name) and not os.path.exists(coeff_header_path)
+
+            python_exe = sys.executable
+            command = [python_exe, generator_relpath,
+                       "-j", config_filename,
+                       "-o", library_folder]
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                cwd=script_dir
+            )
+
+            # The generated .c includes the coefficient header, so the header has to
+            # sit beside it to compile. Only copy once the generator succeeded, and
+            # skip when source and destination are the same folder.
+            copy_note = ""
+            if result.returncode == 0 and not coeff_header_missing and h_file_name:
+                source = os.path.normpath(coeff_header_path)
+                destination_dir = os.path.normpath(os.path.join(script_dir, library_folder))
+                destination = os.path.join(destination_dir, h_file_name)
+                if os.path.abspath(destination) == os.path.abspath(source):
+                    copy_note = (f"Coefficient header is already in the target folder, "
+                                 f"not copied:\n  {destination}\n")
+                else:
+                    try:
+                        os.makedirs(destination_dir, exist_ok=True)
+                        shutil.copy2(source, destination)
+                        copy_note = (f"Copied coefficient header:\n"
+                                     f"  from {source}\n"
+                                     f"  to   {destination}\n")
+                    except OSError as copy_error:
+                        copy_note = (f"WARNING: could not copy the coefficient header "
+                                     f"to {destination}:\n  {copy_error}\n")
+
+            # Show output
+            output_window = tk.Toplevel(self.root)
+            output_window.title("Library Generation Output")
+            output_window.geometry("700x500")
+
+            output_text = scrolledtext.ScrolledText(output_window, wrap=tk.WORD)
+            output_text.pack(expand=True, fill='both', padx=10, pady=10)
+
+            output_text.insert(tk.END, f"Configuration saved to: {config_filepath}\n")
+            output_text.insert(tk.END, f"Running: {python_exe} {generator_relpath} -j {config_filename} -o {library_folder}\n\n")
+
+            if coeff_header_missing:
+                output_text.insert(tk.END,
+                    "=== NOTE ===\n"
+                    f"Coefficient header not found at:\n  {coeff_header_path}\n"
+                    "Generating anyway; the #include will not resolve until you\n"
+                    "run Generate Coefficients.\n\n")
+
+            output_text.insert(tk.END, "=== STDOUT ===\n")
+            output_text.insert(tk.END, result.stdout)
+            output_text.insert(tk.END, "\n=== STDERR ===\n")
+            output_text.insert(tk.END, result.stderr)
+
+            if copy_note:
+                output_text.insert(tk.END, "\n=== COEFFICIENT HEADER ===\n")
+                output_text.insert(tk.END, copy_note)
+
+            if result.returncode == 0:
+                output_text.insert(tk.END, "\n=== Execution completed successfully ===\n")
+
+            else:
+                output_text.insert(tk.END, f"\n=== Execution failed with return code {result.returncode} ===\n")
+
+            output_text.config(state=tk.DISABLED)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to generate library files:\n{str(e)}")
+
 
 
 def main(json_config_file = None):
